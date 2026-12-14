@@ -26,24 +26,18 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$false)]
     [ValidateNotNullOrEmpty()]
     [string]$LogPath = "$env:USERPROFILE\Documents\NetworkTool",
 
-    [Parameter(Mandatory=$false)]
     [ValidateSet("Info", "Diagnostic", "Reset", "SpeedTest", "Full", "Menu")]
     [string]$Mode = "Menu",
 
-    [Parameter(Mandatory=$false)]
     [switch]$Silent,
-
-    [Parameter(Mandatory=$false)]
 
     [switch]$Force,
     [switch]$Report,
     [switch]$NoRestart,
 
-    [Parameter(Mandatory=$false)]
     [ValidateScript({Test-Path -LiteralPath $_ -PathType Leaf})]
     [string]$ConfigFile
 )
@@ -68,7 +62,6 @@ $script:Config = @{
     PingTargets = @("8.8.8.8", "1.1.1.1", "208.67.222.222", "9.9.9.9")
     RequiredServices = @("Dhcp", "Dnscache", "Winmgmt", "Netman", "NlaSvc")
 }
-
 
 $script:LogFile = $null
 
@@ -165,11 +158,9 @@ function Write-SecureLog {
         [Parameter(Mandatory=$true)]
         [string]$Message,
 
-        [Parameter(Mandatory=$false)]
         [ValidateSet("INFO", "SUCCESS", "WARNING", "ERROR", "DEBUG", "HEADER")]
         [string]$Level = "INFO",
 
-        [Parameter(Mandatory=$false)]
         [switch]$NoConsole
     )
 
@@ -299,6 +290,7 @@ function Get-NetworkInformation {
                             $adapterInfo.IPv6 = @($ipConfig.IPv6Address | Where-Object { $_ } | ForEach-Object { "$($_.IPAddress)/$($_.PrefixLength)" })
                             $adapterInfo.Gateway = @($ipConfig.IPv4DefaultGateway | Where-Object { $_ } | ForEach-Object { $_.NextHop })
                             $adapterInfo.DNS = @($ipConfig.DNSServer | Where-Object { $_ } | ForEach-Object { $_.ServerAddresses })
+                        }
                     } else {
                         # Fallback to WMI
                         $wmiConfig = Get-WmiObject Win32_NetworkAdapterConfiguration | Where-Object {$_.Index -eq $adapter.Index}
@@ -676,7 +668,6 @@ function Start-NetworkReset {
         $results.Operations += $operationResult
         Start-Sleep -Milliseconds 500
     }
-
 
     # Summary
     Write-SecureLog "`n--- RESET SUMMARY ---" "HEADER"

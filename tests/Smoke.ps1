@@ -53,6 +53,22 @@ try {
     $html = Get-Content (Join-Path $tempDir 'test.html') -Raw
     if ($html -match '<script>' -or $html -notmatch '&lt;script&gt;' -or $html -notmatch '1 warning entries') { throw 'Report escaping or counts' }
 
+    function Get-NetAdapter {
+        [pscustomobject]@{ Name='Wi-Fi'; Status='Up'; MacAddress='test'; LinkSpeed='1 Gbps'; InterfaceDescription='Mock'; InterfaceIndex=1 }
+    }
+    function Get-NetIPConfiguration {
+        [pscustomobject]@{
+            IPv4Address=$null
+            IPv6Address=$null
+            IPv4DefaultGateway=$null
+            DNSServer=[pscustomobject]@{ ServerAddresses=@('192.0.2.1') }
+        }
+    }
+    function Resolve-DnsName { 'mock' }
+    $Config.RetryAttempts = 1
+    $info = Get-NetworkInformation
+    if ($info.Adapters.Count -ne 1 -or $info.Adapters[0].DNS[0] -ne '192.0.2.1') { throw 'Single adapter DNS' }
+
     & $tool -Mode SpeedTest -Silent -Report -ConfigFile $file -LogPath $tempDir
     if ($LASTEXITCODE -ne 0 -or !(Get-ChildItem $tempDir -Filter 'NetworkTool_*.html')) { throw 'Offline end-to-end run failed' }
 } finally {
