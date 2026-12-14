@@ -6,12 +6,14 @@ jobs:
   test:
     runs-on: windows-latest
     timeout-minutes: 5
-    strategy:
-      matrix:
-        shell: [powershell, pwsh]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: ./tests/Smoke.ps1
-        shell: ${{ matrix.shell }}
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: ./tests/Smoke.ps1
+      - name: PowerShell 7
+        if: always()
+        shell: pwsh
+        run: ./tests/Smoke.ps1
