@@ -1,203 +1,76 @@
-# networktools
- Professional Network Analysis &amp; Reset Tool
+# NetworkTools
 
-A comprehensive, enterprise-grade PowerShell tool for network troubleshooting, analysis, and reset operations. Designed for IT professionals who need reliable network diagnostics and automated repair capabilities.
+Windows network troubleshooting from a single PowerShell script. Check adapter settings, compare DNS and ping results, or save a readable report for a support ticket.
 
-✨ Features
+## Start here
 
-🔍 Network Analysis
+Use Windows PowerShell 5.1 or PowerShell 7 on Windows 10 or 11 with the built-in networking modules. Start in a regular terminal. Only reset requires an administrator.
 
-- Detailed Adapter Information: IP addresses, MAC addresses, connection speeds, and status
-- DNS Configuration Analysis: Server addresses, resolution testing, and validation
-- Routing Table Inspection: Default gateways, route metrics, and path analysis
-- Active Connection Monitoring: Real-time connection tracking and statistics
-- Network Performance Metrics: Bandwidth usage, packet statistics, and error rates
+```powershell
+git clone https://github.com/Paldumais/networktools.git
+cd networktools
+.\NetworkTool.ps1 -Mode Diagnostic -Report
+```
 
-🚀 Speed Testing
+Run `.\NetworkTool.ps1` for the menu. Direct modes return to the terminal without waiting for a keypress.
 
-- Multi-Server Download Tests: Accurate bandwidth measurement using multiple test servers
-- Latency Analysis: Comprehensive ping tests to major DNS providers (Google, Cloudflare, Quad9)
-- Connection Quality Assessment: Packet loss detection and jitter analysis
-- Historical Performance Tracking: Speed test results logging and comparison
+| Mode | What it checks or changes |
+| --- | --- |
+| `Diagnostic` | Local OS, uptime, service status, firewall profiles and adapter counters |
+| `Info` | IP addresses, gateways, configured DNS servers, external pings and DNS lookups |
+| `SpeedTest` | HTTPS download samples and four pings per target |
+| `Full` | All three checks above. Never runs a repair |
+| `Reset` | Disruptive system-wide repair. Read the warning below first |
 
-🔧 Network Reset Operations
+### When a website won't load
 
-- DNS Cache Management: Flush and rebuild DNS resolver cache
-- IP Configuration Reset: Release, renew, and reconfigure network adapters
-- Winsock Catalog Repair: Reset network protocol stack to default state
-- TCP/IP Stack Restoration: Complete network stack rebuild
-- Service Management: Restart critical network services automatically
-- Registry Cleanup: Safe network-related registry repairs
+1. Run `.\NetworkTool.ps1 -Mode Info`. Check the active adapter for an address, gateway and DNS servers.
+2. If IP pings work but name lookups fail, check your resolver and any captive portal. A failed ping alone can mean ICMP is filtered.
+3. Run `.\NetworkTool.ps1 -Mode Full -Report` for a broader snapshot. Compare adapter error counters across two runs to see whether they are increasing.
 
-🛡️ Security & Stability
+### Logs and reports
 
-- Execution Security Validation: Policy checks and privilege verification
-- Secure Logging: Protected log files with proper permissions
-- Error Recovery: Robust error handling with automatic fallback methods
-- Admin Rights Detection: Automatic privilege escalation when required
-- Safe Operation Mode: Non-destructive analysis options
+By default, logs go to `$env:USERPROFILE\Documents\NetworkTool`. Use a dedicated folder with `-LogPath`. The tool rotates logs and prunes older matching log files. HTML snapshots stay until you delete them.
 
-📊 Professional Reporting
+```powershell
+.\NetworkTool.ps1 -Mode Full -Silent -Report -LogPath "$env:LOCALAPPDATA\NetworkTools"
+```
 
-- Comprehensive Logging: Detailed operation logs with timestamps
-- HTML Report Generation: Professional reports for documentation
-- Before/After Comparisons: Network state analysis and improvement tracking
-- Export Capabilities: Multiple output formats for integration
+Open the resulting HTML locally or print it to PDF. Menu option 7 updates the current session's snapshot. **Review before sharing.** The files can identify the computer, user, MAC addresses, network addresses and DNS servers.
 
-🚀 Quick Start
+`-Silent` requires a non-menu mode. Exit code 0 means the run completed, even if individual probes failed. Review the log for findings. A rejected request, fatal error or failed reset returns 1.
 
-Prerequisites
+### Traffic and configuration
 
-- Windows 10/11 or Windows Server 2016+
-- PowerShell 5.1 or later
-- Administrator privileges (for reset operations)
+Info resolves google.com, microsoft.com and github.com. Info and SpeedTest ping Google, Cloudflare, OpenDNS and Quad9 by default. SpeedTest requests about 11 MB from Cloudflare. Each sample includes connection setup, so use it as a quick estimate. For a local check without these external probes, choose Diagnostic.
 
-Installation
+Pass a JSON file with `-ConfigFile .\settings.json`. For example, to skip downloads and measure latency only in SpeedTest, save this file.
 
-	# Clone the repository
-	git clone https://github.com/yourusername/network-tool.git
-	cd network-tool
-	
-	# Run the tool
-	.\NetworkTool.ps1
+```json
+{
+  "TimeoutSeconds": 15,
+  "RetryAttempts": 2,
+  "PingTargets": ["1.1.1.1", "9.9.9.9"],
+  "SpeedTestUrls": []
+}
+```
 
-Basic Usage
+Custom downloads must use direct HTTPS URLs with a binary response up to 32 MiB. Redirects are disabled. Other keys are `RequiredServices` (names for inspection), `MaxLogFiles` (1–1000) and `MaxLogSize` (1024–1073741824 bytes). Download timeouts accept 1–300 seconds and adapter retrieval allows 1–10 attempts.
 
-	# Interactive menu (recommended for beginners)
-	.\NetworkTool.ps1
-	
-	# Network information only
-	.\NetworkTool.ps1 -Mode Info
-	
-	# Speed test only
-	.\NetworkTool.ps1 -Mode SpeedTest
-	
-	# Full analysis (info + speed + diagnostics)
-	.\NetworkTool.ps1 -Mode Full
-	
-	# Network reset (requires admin)
-	.\NetworkTool.ps1 -Mode Reset
-	
-	# Silent operation for automation
-	.\NetworkTool.ps1 -Mode Full -Silent
+## Reset with care
 
-📋 Command Line Parameters
+> **This can drop remote sessions and change static IP or proxy settings.** Record your settings first. Use a local administrator terminal with a way to restore connectivity.
 
-Parameter	Type	Description	Example
--Mode	String	Operation mode: Info, Diagnostic, Reset, SpeedTest, Full, Menu	-Mode Full
--LogPath	String	Custom log directory path	-LogPath "C:\NetworkLogs"
--Silent	Switch	Run without user interaction	-Silent
--NoRestart	Switch	Skip restart prompts	-NoRestart
--ConfigFile	String	Path to JSON configuration file	-ConfigFile "config.json"
+```powershell
+.\NetworkTool.ps1 -Mode Reset -NoRestart
+```
 
-🔧 Advanced Configuration
+Review the prompt and type `yes` to proceed. The tool flushes DNS, releases and renews DHCP leases, clears ARP and NetBIOS caches, resets Winsock, IP stacks and the WinHTTP proxy. A reboot may be needed. `-NoRestart` suppresses the reboot prompt.
 
+**Automation change** — Unattended reset requires both `-Silent` and `-Force`. The latter skips confirmation. Service checks no longer trigger forced service restarts.
 
-Create a config.json file to customize tool behavior:
+## Development
 
+Run `.\tests\Smoke.ps1` on Windows. It checks parsing, option guards, config validation, loss calculations, report escaping and an offline run without executing repairs. Report problems in [Issues](https://github.com/Paldumais/networktools/issues) with your Windows and PowerShell versions and a redacted log excerpt.
 
-	{
-	    "MaxLogSize": "10MB",
-	    "MaxLogFiles": 5,
-	    "TimeoutSeconds": 30,
-	    "RetryAttempts": 3,
-	    "SpeedTestUrls": [
-	        "http://speedtest.ftp.otenet.gr/files/test1Mb.db",
-	        "http://speedtest.ftp.otenet.gr/files/test10Mb.db"
-	    ],
-	    "PingTargets": ["8.8.8.8", "1.1.1.1", "208.67.222.222"],
-	    "RequiredServices": ["Dhcp", "Dnscache", "Winmgmt", "Netman", "NlaSvc"]
-	}
-
-📊 Sample Output
-
-	=== NETWORK INFORMATION ANALYSIS ===
-	🟢 Ethernet
-	  Type: Intel(R) Ethernet Connection
-	  MAC: 00:1B:21:3A:4F:8C
-	  Speed: 1 Gbps
-	  IPv4: 192.168.1.100/24
-	  Gateway: 192.168.1.1
-	  DNS: 8.8.8.8, 1.1.1.1
-	
-	--- CONNECTIVITY ANALYSIS ---
-	Connectivity to 8.8.8.8: SUCCESS
-	Connectivity to 1.1.1.1: SUCCESS
-	
-	=== NETWORK SPEED ANALYSIS ===
-	Average Download Speed: 95.4 Mbps
-	Latency to 8.8.8.8: Avg=12ms, Min=10ms, Max=15ms
-
-🛠️ Use Cases
-
-IT Professionals
-
-- Network troubleshooting and diagnostics
-- Automated network health checks
-- Documentation and reporting
-- Bulk network resets across multiple systems
-
-System Administrators
-
-- Server network configuration validation
-- Performance monitoring and optimization
-- Incident response and recovery
-- Compliance reporting and auditing
-
-Help Desk Technicians
-
-- Quick network issue resolution
-- User connectivity troubleshooting
-- Standardized diagnostic procedures
-- Remote network analysis
-
-Network Engineers
-
-- Infrastructure performance analysis
-- Capacity planning and optimization
-- Network security assessment
-- Change management validation
-
-🔒 Security Considerations
-
-- Privilege Escalation: Tool automatically requests admin rights when needed
-- Execution Policy: Validates PowerShell execution policy before running
-- Secure Logging: Log files are created with restricted permissions
-- Input Validation: All user inputs are validated and sanitized
-- Safe Operations: Non-destructive analysis modes available
-
-🤝 Contributing
-
-
-We welcome contributions! Please see our Contributing Guidelines for details.
-
-Development Setup
-
-	# Fork the repository
-	# Clone your fork
-	git clone https://github.com/yourusername/network-tool.git
-	
-	# Create a feature branch
-	git checkout -b feature/your-feature-name
-	
-	# Make your changes and test
-	# Submit a pull request
-
-📝 License
-
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-🐛 Bug Reports & Feature Requests
-
-
-Please use the GitHub Issues page to report bugs or request features.
-
-🏆 Acknowledgments
-
-- Thanks to the PowerShell community for inspiration and best practices
-- Network testing infrastructure provided by various speed test services
-- Contributors and beta testers who helped improve the tool
-
----
-⭐ If this tool helped you, please consider giving it a star!
+MIT license.
